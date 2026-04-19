@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="or">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ଓଡ଼ିଆ କ୍ରିୟାପଦ ଇଂରାଜୀ ଅତୀତ କାଳ କୁଇଜ୍ (୫୦ ପ୍ରଶ୍ନ)</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Tone.js for sound effects -->
+    <script src="https://unpkg.com/tone@14.8.49/build/Tone.js"></script>
+    <!-- Load Firebase/Firestore for data persistence -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables must be defined in the script that runs the app logic
+        window.initializeApp = initializeApp;
+        window.getAuth = getAuth;
+        window.signInAnonymously = signInAnonymously;
+        window.signInWithCustomToken = signInWithCustomToken;
+        window.onAuthStateChanged = onAuthStateChanged;
+        window.getFirestore = getFirestore;
+        window.setLogLevel = setLogLevel;
+    </script>
+    <style>
+        /* Custom styles for Odia font and game aesthetics */
+        @import url('https://fonts.googleapis.com/css2?family=Baloo+Chettan+2:wght@400;700&display=swap');
+        :root {
+            --primary-color: #059669; /* Emerald 600 */
+            --secondary-color: #3B82F6; /* Blue 500 */
+            --bg-color: #F0FDF4; /* Green 50 */
+            --text-color: #1F2937; /* Gray 800 */
+            font-family: 'Baloo Chettan 2', 'Oriya', 'Sarala', sans-serif;
+        }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .container {
+            max-width: 420px; /* Mobile width */
+            width: 95%;
+            margin: 0 auto;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            border-radius: 1.5rem;
+            background-color: white;
+            padding: 1.5rem;
+        }
+        .option-button {
+            transition: all 0.15s ease-in-out;
+            cursor: pointer;
+            border: 2px solid var(--secondary-color);
+            color: var(--secondary-color);
+            font-weight: 700;
+        }
+        .option-button:hover:not(.disabled) {
+            background-color: var(--secondary-color);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .option-button.disabled {
+            pointer-events: none;
+            opacity: 0.7;
+        }
+        .correct {
+            background-color: var(--primary-color) !important;
+            color: white !important;
+            border-color: var(--primary-color) !important;
+            animation: pulse-correct 0.5s 1;
+        }
+        .incorrect {
+            background-color: #EF4444 !important; /* Red 500 */
+            color: white !important;
+            border-color: #EF4444 !important;
+            animation: shake 0.5s 1;
+        }
+        @keyframes pulse-correct {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.4); }
+            70% { transform: scale(1.03); box-shadow: 0 0 0 10px rgba(5, 150, 105, 0); }
+            100% { transform: scale(1); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+        .header-title {
+            font-size: 1.75rem;
+            color: var(--primary-color);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+        .score-box {
+            background-color: #ECFDF5; /* Green 100 */
+            border: 1px solid var(--primary-color);
+        }
+    </style>
+</head>
+<body class="p-4">
+
+<div class="container flex flex-col items-center">
+    <h1 class="header-title font-bold mb-4 text-center">
+        ଓଡ଼ିଆ କ୍ରିୟାପଦ: ଇଂରାଜୀ ଅତୀତ କାଳ କୁଇଜ୍
+    </h1>
+    <p class="text-sm text-gray-500 mb-6 text-center">
+        ଓଡ଼ିଆ କ୍ରିୟାପଦ ପାଇଁ ସଠିକ୍ ଇଂରାଜୀ ଅତୀତ କାଳ (Past Tense) ବାଛନ୍ତୁ।
+    </p>
+
+    <!-- Score and Question Counter -->
+    <div id="status-box" class="score-box w-full p-3 mb-6 rounded-xl flex justify-between text-lg font-semibold">
+        <div id="score-display">
+            ସ୍କୋର: <span id="current-score" class="text-red-600">0</span>
+        </div>
+        <div id="question-display">
+            ପ୍ରଶ୍ନ: <span id="current-q-num">1</span> / <span id="total-q-count">50</span>
+        </div>
+    </div>
+
+    <!-- Question Area -->
+    <div id="quiz-area" class="w-full">
+        <p id="loading-message" class="text-center text-xl font-medium p-8">ଲୋଡ୍ ହେଉଛି...</p>
+
+        <div id="question-card" class="hidden p-4 bg-gray-50 rounded-xl mb-6 border-b-4 border-gray-200">
+            <p class="text-xl text-center mb-4 font-medium">
+                'To Infinitive' ଫର୍ମ ପାଇଁ ସଠିକ୍ 'Past Tense' କ’ଣ?
+            </p>
+            <div class="text-3xl text-center font-bold text-red-600 p-3 rounded-lg bg-yellow-100 border-2 border-yellow-300">
+                <span id="verb-root"></span>
+            </div>
+        </div>
+
+        <!-- Options Area (Now in English) -->
+        <div id="options-container" class="grid grid-cols-2 gap-4">
+            <!-- Buttons with English text will be injected here -->
+        </div>
+
+        <!-- Result/Next Button -->
+        <div id="feedback-area" class="mt-6 text-center min-h-[40px]">
+            <!-- Feedback message goes here -->
+        </div>
+        <button id="next-button" onclick="nextQuestion()" class="w-full mt-4 p-3 bg-red-500 text-white font-bold text-lg rounded-xl shadow-lg hover:bg-red-600 transition duration-150" style="pointer-events: none; opacity: 0.5;">
+            ପରବର୍ତ୍ତୀ ପ୍ରଶ୍ନ
+        </button>
+    </div>
+
+    <!-- Final Score Modal (Hidden initially) -->
+    <div id="final-modal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center p-4 z-50">
+        <div class="bg-white p-6 rounded-xl shadow-2xl max-w-sm w-full text-center">
+            <h2 class="text-3xl font-bold text-primary-color mb-4">କୁଇଜ୍ ଶେଷ!</h2>
+            <p class="text-xl mb-4">ତୁମର ସ୍କୋର:</p>
+            <p id="final-score-display" class="text-5xl font-extrabold text-red-600 mb-6"></p>
+            <button onclick="resetGame()" class="w-full p-3 bg-secondary-color text-white font-bold text-lg rounded-xl hover:bg-blue-600 transition">
+                ପୁନର୍ବାର ଆରମ୍ଭ କର
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- Global Firebase/Auth Setup (Mandatory) ---
+    let app, db, auth, userId;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+    // --- Quiz Data (100 Verbs, but we'll use a subset of 50) ---
+    const FULL_VERB_LIST = [
+        // 1-50 (First 50 are used for the 50 question quiz)
+        { root: "କରିବା (To Do)", english_past: "Did" }, 
+        { root: "ଯିବା (To Go)", english_past: "Went" },
+        { root: "ଖାଇବା (To Eat)", english_past: "Ate" }, 
+        { root: "ଦେବା (To Give)", english_past: "Gave" },
+        { root: "ନେବା (To Take)", english_past: "Took" }, 
+        { root: "ପଢ଼ିବା (To Read)", english_past: "Read" }, // Same spelling as root, but pronounced differently
+        { root: "ଲେଖିବା (To Write)", english_past: "Wrote" }, 
+        { root: "ଶୁଣିବା (To Hear)", english_past: "Heard" },
+        { root: "ଦେଖିବା (To See)", english_past: "Saw" }, 
+        { root: "ଆସିବା (To Come)", english_past: "Came" },
+        { root: "କହିବା (To Say)", english_past: "Said" }, 
+        { root: "ହସିବା (To Laugh)", english_past: "Laughed" },
+        { root: "କାନ୍ଦିବା (To Cry)", english_past: "Cried" }, 
+        { root: "ଚାଲିବା (To Walk)", english_past: "Walked" },
+        { root: "ଦୌଡ଼ିବା (To Run)", english_past: "Ran" }, 
+        { root: "ଖେଳିବା (To Play)", english_past: "Played" },
+        { root: "ଶୋଇବା (To Sleep)", english_past: "Slept" }, 
+        { root: "ଧୋଇବା (To Wash)", english_past: "Washed" },
+        { root: "ମାଗିବା (To Ask)", english_past: "Asked" }, 
+        { root: "ପିଇବା (To Drink)", english_past: "Drank" },
+        { root: "ବସିବା (To Sit)", english_past: "Sat" }, 
+        { root: "ଠିଆହେବା (To Stand)", english_past: "Stood" },
+        { root: "ଶିଖିବା (To Learn)", english_past: "Learned" }, 
+        { root: "ଭାଙ୍ଗିବା (To Break)", english_past: "Broke" },
+        { root: "ତିଆରିକରିବା (To Make)", english_past: "Made" }, 
+        { root: "ରହିବା (To Stay)", english_past: "Stayed" },
+        { root: "ଉଠିବା (To Get up)", english_past: "Got up" }, 
+        { root: "ଜାଣିବା (To Know)", english_past: "Knew" },
+        { root: "ମିଳିବା (To Get)", english_past: "Got" }, 
+        { root: "ଲୁଚାଇବା (To Hide)", english_past: "Hid" },
+        { root: "ଖୋଲିବା (To Open)", english_past: "Opened" }, 
+        { root: "ବନ୍ଦକରିବା (To Close)", english_past: "Closed" },
+        { root: "ଧରିବା (To Catch)", english_past: "Caught" }, 
+        { root: "ମାରିବା (To Hit)", english_past: "Hit" }, // Same spelling
+        { root: "ଡାକିବା (To Call)", english_past: "Called" }, 
+        { root: "ବୁଲିବା (To Roam)", english_past: "Roamed" },
+        { root: "ପଚାରିବା (To Ask)", english_past: "Inquired" }, // Differentiating from Asked
+        { root: "ଜଳିବା (To Light)", english_past: "Lit" }, 
+        { root: "କାଟିବା (To Cut)", english_past: "Cut" }, // Same spelling
+        { root: "ରାନ୍ଧିବା (To Cook)", english_past: "Cooked" }, 
+        { root: "ବଢ଼ିବା (To Grow)", english_past: "Grew" }, 
+        { root: "ଚଢ଼ିବା (To Climb)", english_past: "Climbed" },
+        { root: "ଛାଡ଼ିବା (To Leave)", english_past: "Left" }, 
+        { root: "ମନେରଖିବା (To Remember)", english_past: "Remembered" },
+        { root: "ଭୁଲିବା (To Forget)", english_past: "Forgot" }, 
+        { root: "ସଜାଡ଼ିବା (To Arrange)", english_past: "Arranged" },
+        { root: "ବଦଳାଇବା (To Change)", english_past: "Changed" }, 
+        { root: "ଜିତିବା (To Win)", english_past: "Won" },
+        { root: "ହାରିବା (To Lose)", english_past: "Lost" },
+
+        // Remaining 51-100 are kept here but won't be used in the 50-question quiz loop
+        { root: "ଖୋଜିବା (To Search)", english_past: "Searched" }, 
+        { root: "ଭାବିବା (To Think)", english_past: "Thought" },
+        { root: "ମିଶିବା (To Mix/Join)", english_past: "Mixed" }, 
+        { root: "ଦେଖାଇବା (To Show)", english_past: "Showed" },
+        { root: "ରଖିବା (To Keep)", english_past: "Kept" }, 
+        { root: "ହେବା (To Be/Happen)", english_past: "Was" },
+        { root: "କିଣିବା (To Buy)", english_past: "Bought" }, 
+        { root: "ବିକିବା (To Sell)", english_past: "Sold" },
+        { root: "ପଠାଇବା (To Send)", english_past: "Sent" }, 
+        { root: "ଆଣିବା (To Bring)", english_past: "Brought" },
+        { root: "ଚାହିଁବା (To Want)", english_past: "Wanted" }, 
+        { root: "ଫେରିବା (To Return)", english_past: "Returned" },
+        { root: "ମିଶାଇବା (To Add)", english_past: "Added" }, 
+        { root: "ବାହାର କରିବା (To Remove)", english_past: "Removed" },
+        { root: "ଗଣିବା (To Count)", english_past: "Counted" }, 
+        { root: "ଜାଳିବା (To Burn)", english_past: "Burned" },
+        { root: "ଭରିବା (To Fill)", english_past: "Filled" }, 
+        { root: "ଶୁଖିବା (To Dry)", english_past: "Dried" },
+        { root: "ଫୁଙ୍କିବା (To Blow)", english_past: "Blew" }, 
+        { root: "ଲଗାଇବା (To Apply/Plant)", english_past: "Applied" },
+        { root: "ଉଡ଼ିବା (To Fly)", english_past: "Flew" }, 
+        { root: "ତୋଳିବା (To Pick/Lift)", english_past: "Picked" },
+        { root: "ଢାଙ୍କିବା (To Cover)", english_past: "Covered" }, 
+        { root: "ଚାବିବା (To Chew)", english_past: "Chewed" },
+        { root: "ଚିରିବା (To Tear)", english_past: "Tore" }, 
+        { root: "ଯୋଡ଼ିବା (To Join/Add)", english_past: "Joined" },
+        { root: "ପୂଜା କରିବା (To Worship)", english_past: "Worshipped" }, 
+        { root: "ମାପିବା (To Measure)", english_past: "Measured" },
+        { root: "ବନ୍ଧା ହେବା (To Be Tied)", english_past: "Tied" }, 
+        { root: "ଦେଖା କରିବା (To Meet)", english_past: "Met" },
+        { root: "ପିନ୍ଧିବା (To Wear)", english_past: "Wore" }, 
+        { root: "ଓଦା କରିବା (To Wet)", english_past: "Wet" }, // Same spelling
+        { root: "ଗାଇବା (To Sing)", english_past: "Sang" }, 
+        { root: "ନାଚିବା (To Dance)", english_past: "Danced" },
+        { root: "ଚିତ୍ର କରିବା (To Draw)", english_past: "Drew" }, 
+        { root: "ଫୋପାଡ଼ିବା (To Throw)", english_past: "Threw" },
+        { root: "ପହଁରିବା (To Swim)", english_past: "Swam" }, 
+        { root: "ଚୋରି କରିବା (To Steal)", english_past: "Stole" },
+        { root: "ରୋଷେଇ କରିବା (To Cook)", english_past: "Prepared" }, // Differentiating from Cooked
+        { root: "ଧମକାଇବା (To Threaten)", english_past: "Threatened" },
+        { root: "ପାଳନ କରିବା (To Celebrate)", english_past: "Celebrated" }, 
+        { root: "ସାହାଯ୍ୟ କରିବା (To Help)", english_past: "Helped" },
+        { root: "ଫିଟିବା (To Untie/Open)", english_past: "Untied" }, 
+        { root: "ପୋଛିବା (To Wipe)", english_past: "Wiped" },
+        { root: "ହଲାଇବା (To Shake)", english_past: "Shook" }, 
+        { root: "ଚିହ୍ନିବା (To Recognize)", english_past: "Recognized" },
+        { root: "ପୂର୍ଣ୍ଣ କରିବା (To Complete)", english_past: "Completed" }, 
+        { root: "ଡରିବା (To Fear)", english_past: "Feared" },
+        { root: "ଶେଷ କରିବା (To Finish)", english_past: "Finished" }, 
+        { root: "ଆରମ୍ଭ କରିବା (To Start)", english_past: "Started" }
+    ];
+
+    // --- Quiz State ---
+    let currentQuestionIndex = 0;
+    let score = 0;
+    // Set total questions to 50
+    const TOTAL_QUESTIONS = 50; 
+    let quizVerbs = [];
+    let currentQuestion = null;
+    let isAnswered = false;
+
+    // --- Sound Setup ---
+    let correctSynth, incorrectNoise;
+
+    function setupSounds() {
+        // Initialize Tone.js components for sound feedback
+        correctSynth = new Tone.Synth({
+            oscillator: { type: "triangle" },
+            envelope: { attack: 0.005, decay: 0.1, sustain: 0.01, release: 0.1 }
+        }).toDestination();
+
+        incorrectNoise = new Tone.NoiseSynth({
+            noise: { type: "pink" },
+            envelope: { attack: 0.001, decay: 0.1, sustain: 0, release: 0.1 }
+        }).toDestination();
+    }
+
+    function playCorrectSound() {
+        if (Tone.context.state !== 'running') { Tone.start(); }
+        correctSynth.triggerAttackRelease("G4", "8n");
+    }
+
+    function playIncorrectSound() {
+        if (Tone.context.state !== 'running') { Tone.start(); }
+        incorrectNoise.triggerAttackRelease("16n");
+    }
+
+    // --- Utility Functions ---
+
+    /** Shuffles an array in place (Fisher-Yates) */
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    /** Selects a subset of verbs (the first 50) for the quiz and shuffles them */
+    function initializeQuizVerbs() {
+        // Take only the first 50 verbs from the list for the quiz
+        quizVerbs = FULL_VERB_LIST.slice(0, TOTAL_QUESTIONS);
+        shuffleArray(quizVerbs);
+    }
+
+    /** Generates a single question object with options */
+    function generateQuestion() {
+        const verbData = quizVerbs[currentQuestionIndex];
+        const correctAnswer = verbData.english_past;
+
+        // Collect three random incorrect options (English past tense words) from the entire FULL_VERB_LIST pool
+        const incorrectOptions = FULL_VERB_LIST
+            .filter(v => v.english_past !== correctAnswer)
+            .map(v => v.english_past);
+
+        shuffleArray(incorrectOptions);
+
+        const options = [
+            correctAnswer,
+            ...incorrectOptions.slice(0, 3) // Take the first 3 unique incorrect options
+        ];
+
+        shuffleArray(options); // Shuffle all 4 options
+
+        return {
+            root: verbData.root,
+            correctAnswer: correctAnswer,
+            options: options,
+            id: currentQuestionIndex
+        };
+    }
+
+    /** Renders the current question to the DOM */
+    function renderQuestion() {
+        if (currentQuestionIndex >= TOTAL_QUESTIONS) {
+            showFinalScore();
+            return;
+        }
+
+        currentQuestion = generateQuestion();
+        isAnswered = false;
+        
+        // Update UI elements
+        document.getElementById('verb-root').textContent = currentQuestion.root;
+        document.getElementById('current-q-num').textContent = currentQuestionIndex + 1;
+        document.getElementById('feedback-area').innerHTML = '';
+
+        const optionsContainer = document.getElementById('options-container');
+        optionsContainer.innerHTML = '';
+        
+        // Reset next button appearance
+        const nextButton = document.getElementById('next-button');
+        nextButton.style.pointerEvents = 'none';
+        nextButton.style.opacity = '0.5';
+
+        currentQuestion.options.forEach(option => {
+            const button = document.createElement('button');
+            button.className = 'option-button p-3 rounded-xl shadow font-medium';
+            button.textContent = option; // English option text
+            button.setAttribute('data-answer', option);
+            button.onclick = () => checkAnswer(option, button);
+            optionsContainer.appendChild(button);
+        });
+    }
+
+    /** Handles user's answer selection */
+    function checkAnswer(selectedAnswer, buttonElement) {
+        if (isAnswered) return;
+        isAnswered = true;
+
+        const options = document.querySelectorAll('.option-button');
+        const feedbackArea = document.getElementById('feedback-area');
+        const nextButton = document.getElementById('next-button');
+        
+        // Disable all buttons
+        options.forEach(btn => btn.classList.add('disabled'));
+        nextButton.style.pointerEvents = 'auto';
+        nextButton.style.opacity = '1';
+
+        if (selectedAnswer === currentQuestion.correctAnswer) {
+            score++;
+            document.getElementById('current-score').textContent = score;
+            buttonElement.classList.add('correct');
+            feedbackArea.innerHTML = '<p class="text-lg font-bold text-primary-color">Correct! Well done!</p>';
+            playCorrectSound();
+        } else {
+            buttonElement.classList.add('incorrect');
+            // Highlight the correct answer
+            options.forEach(btn => {
+                if (btn.getAttribute('data-answer') === currentQuestion.correctAnswer) {
+                    btn.classList.add('correct');
+                }
+            });
+            feedbackArea.innerHTML = `<p class="text-lg font-bold text-red-600">Incorrect. The correct answer is: ${currentQuestion.correctAnswer}</p>`;
+            playIncorrectSound();
+        }
+    }
+
+    /** Advances to the next question or finishes the quiz */
+    function nextQuestion() {
+        if (!isAnswered) return; // Must answer before proceeding
+
+        currentQuestionIndex++;
+        if (currentQuestionIndex < TOTAL_QUESTIONS) {
+            renderQuestion();
+        } else {
+            showFinalScore();
+        }
+    }
+
+    /** Shows the final score and modal */
+    function showFinalScore() {
+        document.getElementById('final-score-display').textContent = `${score} / ${TOTAL_QUESTIONS}`;
+        document.getElementById('final-modal').classList.remove('hidden');
+    }
+    
+    /** Resets the game state and starts over */
+    window.resetGame = function() {
+        currentQuestionIndex = 0;
+        score = 0;
+        document.getElementById('current-score').textContent = '0';
+        document.getElementById('final-modal').classList.add('hidden');
+        document.getElementById('question-card').classList.remove('hidden');
+        document.getElementById('loading-message').classList.add('hidden');
+        initializeQuizVerbs();
+        renderQuestion();
+    }
+
+    // --- Firebase Initialization ---
+    async function initFirebase() {
+        if (Object.keys(firebaseConfig).length === 0) {
+            console.error("Firebase config is missing. Data persistence will be unavailable.");
+            return;
+        }
+        try {
+            // setLogLevel('debug'); // Optional: Uncomment for Firestore debugging
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            // Authentication
+            if (initialAuthToken) {
+                await signInWithCustomToken(auth, initialAuthToken);
+            } else {
+                await signInAnonymously(auth);
+            }
+            
+            auth.onAuthStateChanged(user => {
+                if (user) {
+                    userId = user.uid;
+                    console.log("Firebase Auth Ready. User ID:", userId);
+                } else {
+                    userId = 'anonymous-user'; 
+                    console.log("User signed out or failed to authenticate.");
+                }
+            });
+
+        } catch (error) {
+            console.error("Firebase initialization failed:", error);
+        }
+    }
+
+    // --- Application Start ---
+    window.onload = function() {
+        document.getElementById('total-q-count').textContent = TOTAL_QUESTIONS;
+        initFirebase();
+        setupSounds();
+        // Start the quiz
+        resetGame();
+    }
+</script>
+
+</body>
+</html>
